@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: lumen-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lumen
+      POSTGRES_PASSWORD: lumen
+      POSTGRES_DB: lumen
+    ports:
+      - "5433:5432"
+    volumes:
+      - lumen-db:/var/lib/postgresql/data
+volumes:
+  lumen-db:

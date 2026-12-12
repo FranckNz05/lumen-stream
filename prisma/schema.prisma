@@ -1,0 +1,137 @@
+// Lumen - comptes, abonnements, paiements, favoris et progression.
+// Montants en entiers : le franc CFA (XAF) n'a pas de sous-unite.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  pseudo       String   @unique
+  avatar       String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sessions      Session[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  favorites     Favorite[]
+  progress      WatchProgress[]
+}
+
+/// Une session = un appareil connecte. Le jeton n'est stocke que haché.
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device     String
+  deviceType DeviceType @default(COMPUTER)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId, createdAt])
+}
+
+/// Type d'appareil, deduit du navigateur a la connexion.
+enum DeviceType {
+  PHONE
+  TABLET
+  COMPUTER
+  TV
+}
+
+enum Plan {
+  MOBILE
+  ESSENTIEL
+  STANDARD
+  PREMIUM
+}
+
+enum BillingPeriod {
+  DAY // offre de bienvenue (24 h)
+  WEEK
+  MONTH
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      Plan
+  period    BillingPeriod
+  status    SubscriptionStatus @default(ACTIVE)
+  startsAt  DateTime
+  endsAt    DateTime
+  createdAt DateTime           @default(now())
+
+  payments Payment[]
+
+  @@index([userId, endsAt])
+}
+
+enum PaymentProvider {
+  AIRTEL_MONEY
+  MTN_MOMO
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  reference      String          @unique
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionId String?
+  subscription   Subscription?   @relation(fields: [subscriptionId], references: [id])
+  plan           Plan
+  period         BillingPeriod
+  amount         Int
+  provider       PaymentProvider
+  phone          String
+  status         PaymentStatus   @default(PENDING)
+  failureReason  String?
+  createdAt      DateTime        @default(now())
+  completedAt    DateTime?
+
+  @@index([userId, createdAt])
+}
+
+model Favorite {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug      String
+  createdAt DateTime @default(now())
+
+  @@id([userId, slug])
+}
+
+/// Position de lecture. episode vaut "" pour un film, "s1e2" pour un episode.
+model WatchProgress {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug      String
+  episode   String   @default("")
+  time      Float
+  duration  Float
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, slug, episode])
+  @@index([userId, updatedAt])
+}
